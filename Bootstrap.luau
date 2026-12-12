@@ -1,5 +1,5 @@
 --[[
-    PhantomWare — Phantom Forces bootstrap
+    R1K0V-HUB — Phantom Forces bootstrap
     Repo: https://github.com/R1K0Vsx/PhantomForcesMain
     Chain: Loader.luau -> Bootstrap.luau -> Main.luau -> ImDrawing + Lib
 
@@ -20,6 +20,8 @@ repeat task.wait(0.25) until Players.LocalPlayer
 local LocalPlayer = Players.LocalPlayer
 
 local Repo = {Owner = "R1K0Vsx", Branch = "main"}
+local HubName = "R1K0V-HUB"
+local DiscordInvite = "" -- acá va tu invitación cuando la tengas
 
 local function Raw(Repository, Path)
     return string.format("https://raw.githubusercontent.com/%s/%s/refs/heads/%s/%s", Repo.Owner, Repository, Repo.Branch, Path)
@@ -175,6 +177,9 @@ task.delay(0.35, function()
         task.wait(0.35)
     end
 
-    LocalPlayer:Kick("Teleport failed. Please follow these steps to fix the issue:\n1. Click Leave to return to the Roblox Desktop App.\n2. Rejoin Phantom Forces directly from the Desktop App.\n3. Wait for the game to load, then execute PhantomWare again.\n\nIf the issue persists, open a support ticket in our Discord server:\ndiscord.gg/DsGCKtxxEN")
-    pcall(setclipboard, "discord.gg/DsGCKtxxEN")
+    local Invite = DiscordInvite ~= "" and ("\n\nIf the issue persists, open a support ticket in our Discord server:\n" .. DiscordInvite) or ""
+    LocalPlayer:Kick("Teleport failed. Please follow these steps to fix the issue:\n1. Click Leave to return to the Roblox Desktop App.\n2. Rejoin Phantom Forces directly from the Desktop App.\n3. Wait for the game to load, then execute " .. HubName .. " again." .. Invite)
+    if DiscordInvite ~= "" then
+        pcall(setclipboard, DiscordInvite)
+    end
 end)
