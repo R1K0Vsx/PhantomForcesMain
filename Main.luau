@@ -1,3 +1,9 @@
+--[[
+	PhantomWare — Phantom Forces
+	Repo: https://github.com/R1K0Vsx/PhantomForcesMain
+	Dependencies: ImDrawing/Drawing.luau + Lib/UI.luau
+]]
+
 if getgenv().ns__PhantomWare__Executed then
 	return
 end
@@ -541,8 +547,89 @@ local LightingCache = {
 	}, Connections = {}
 }
 
-local ImDrawing = loadstring(game:HttpGet("https://raw.githubusercontent.com/nikoladhima/PhantomWare/refs/heads/main/src/PhantomForces/src/libs/ImDrawing.luau"))()
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/nikoladhima/PhantomWare/refs/heads/main/src/PhantomForces/src/libs/UI.luau"))()
+--[[ Wiring — single place to move the repos --------------------------
+     ImDrawing and UI live in their own repos. Owner/Branch is the only
+     edit needed if the account or branch moves.
+---------------------------------------------------------------------]]
+local Repo = {
+	Owner = "R1K0Vsx",
+	Branch = "main",
+}
+
+local function Raw(Repository, Path)
+	return string.format("https://raw.githubusercontent.com/%s/%s/refs/heads/%s/%s", Repo.Owner, Repository, Repo.Branch, Path)
+end
+
+local function Mirror(Repository, Path)
+	return string.format("https://github.com/%s/%s/raw/refs/heads/%s/%s", Repo.Owner, Repository, Repo.Branch, Path)
+end
+
+local Dependencies = {
+	ImDrawing = {
+		Label = "ImDrawing",
+		Urls = {Raw("ImDrawing", "Drawing.luau"), Mirror("ImDrawing", "Drawing.luau")},
+	},
+	UI = {
+		Label = "UI",
+		Urls = {Raw("Lib", "UI.luau"), Mirror("Lib", "UI.luau")},
+	},
+}
+
+local function LoadDependency(Name)
+	local Dependency = Dependencies[Name]
+	local Source, LastError
+
+	for _,Url in ipairs(Dependency.Urls) do
+		local Ok, Body = pcall(function()
+			return game:HttpGet(Url .. (string.find(Url, "?", 1, true) and "&" or "?") .. "v=" .. tostring(os.time()))
+		end)
+
+		if Ok and type(Body) == "string" and #Body > 0 then
+			Source = Body
+			break
+		end
+
+		LastError = if Ok then "empty response" else tostring(Body)
+	end
+
+	if not Source then
+		getgenv().ns__PhantomWare__Executed = false
+		error(string.format("[PhantomWare] Failed to fetch %s: %s", Dependency.Label, LastError or "no source"))
+	end
+
+	local Compiler = loadstring or load
+	if type(Compiler) ~= "function" then
+		getgenv().ns__PhantomWare__Executed = false
+		error("[PhantomWare] Executor exposes no loadstring")
+	end
+
+	local Chunk, CompileError = Compiler(Source, "=" .. Dependency.Label)
+	if not Chunk then
+		getgenv().ns__PhantomWare__Executed = false
+		error(string.format("[PhantomWare] Failed to compile %s: %s", Dependency.Label, tostring(CompileError)))
+	end
+
+	local Ok, Result = pcall(Chunk)
+	if not Ok then
+		getgenv().ns__PhantomWare__Executed = false
+		error(string.format("[PhantomWare] Failed to execute %s: %s", Dependency.Label, tostring(Result)))
+	end
+
+	return Result
+end
+
+local ImDrawing = LoadDependency("ImDrawing")
+local Library = LoadDependency("UI")
+
+if type(ImDrawing) ~= "table" then
+	getgenv().ns__PhantomWare__Executed = false
+	error("[PhantomWare] ImDrawing returned " .. typeof(ImDrawing) .. ", expected a table")
+end
+
+if type(Library) ~= "table" then
+	getgenv().ns__PhantomWare__Executed = false
+	error("[PhantomWare] UI returned " .. typeof(Library) .. ", expected a table")
+end
 
 local RoundSystemClientInterface = Module.__get("RoundSystemClientInterface")
 local PlayerDataClientInterface = Module.__get("PlayerDataClientInterface")
