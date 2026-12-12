@@ -1,5 +1,5 @@
 --[[
-	PhantomWare — Phantom Forces
+	R1K0V-HUB — Phantom Forces
 	Repo: https://github.com/R1K0Vsx/PhantomForcesMain
 	Dependencies: ImDrawing/Drawing.luau + Lib/UI.luau
 ]]
@@ -10,6 +10,12 @@ end
 
 getgenv().ns__PhantomWare__Executed = true
 pcall(clearteleportqueue or clear_teleport_queue or clearqueueonteleport)
+
+--[[ Branding — editá esta línea ---------------------------------------
+     DiscordInvite: vacío quita el enlace de los mensajes y desactiva
+     el auto-join. Pegá tu invitación (ej: "discord.gg/tuservidor").
+--------------------------------------------------------------------]]
+local DiscordInvite = ""
 
 local LocalPlayer, MenuScreenGui, Module
 do
@@ -63,7 +69,8 @@ do
 				end
 			end)
 
-			return LocalPlayer:Kick("Error while accessing Game Modules, try rejoining through the desktop app, if this issue persists, please make a ticket in the discord server immediately.\ndiscord.gg/DsGCKtxxEN" .. (ExecutorName and (" | " .. ExecutorName) or "") .. " | MainThread=" .. Flag)
+			local Invite = DiscordInvite ~= "" and ("\n" .. DiscordInvite) or ""
+			return LocalPlayer:Kick("Error while accessing Game Modules, try rejoining through the desktop app, if this issue persists, please make a ticket in the discord server immediately." .. Invite .. (ExecutorName and (" | " .. ExecutorName) or "") .. " | MainThread=" .. Flag)
 		end
 
 		ns__require, Method = function(Name)
@@ -82,7 +89,8 @@ do
 				return
 			end
 
-			return LocalPlayer:Kick("Failed to require Module '" .. Name .. " ', error[" .. tostring(Result) .. "]\nPlease make a ticket in the discord server immediately.\ndiscord.gg/DsGCKtxxEN")
+			local Invite = DiscordInvite ~= "" and ("\n" .. DiscordInvite) or ""
+			return LocalPlayer:Kick("Failed to require Module '" .. Name .. " ', error[" .. tostring(Result) .. "]\nPlease make a ticket in the discord server immediately." .. Invite)
 		end
 
 		local Source = __internal()
@@ -90,8 +98,11 @@ do
 			local StartTime = os.clock()
 			while true do
 				if os.clock() - StartTime >= 5 then
-					LocalPlayer:Kick("Module Access Timeout, please make a ticket in the discord server immediately.\ndiscord.gg/DsGCKtxxEN\nDebug Info: " .. ExecutorName .. " | " .. Name .. ": " .. (ModuleCache and "fenv.getgc" or "shared.require"))
-					pcall(setclipboard, "discord.gg/DsGCKtxxEN")
+					local Invite = DiscordInvite ~= "" and ("\n" .. DiscordInvite) or ""
+					LocalPlayer:Kick("Module Access Timeout, please make a ticket in the discord server immediately." .. Invite .. "\nDebug Info: " .. ExecutorName .. " | " .. Name .. ": " .. (ModuleCache and "fenv.getgc" or "shared.require"))
+					if DiscordInvite ~= "" then
+						pcall(setclipboard, DiscordInvite)
+					end
 					break
 				end
 
@@ -607,25 +618,25 @@ local function LoadDependency(Name)
 
 	if not Source then
 		getgenv().ns__PhantomWare__Executed = false
-		error(string.format("[PhantomWare] Failed to fetch %s: %s", Dependency.Label, LastError or "no source"))
+		error(string.format("[R1K0V-HUB] Failed to fetch %s: %s", Dependency.Label, LastError or "no source"))
 	end
 
 	local Compiler = loadstring or load
 	if type(Compiler) ~= "function" then
 		getgenv().ns__PhantomWare__Executed = false
-		error("[PhantomWare] Executor exposes no loadstring")
+		error("[R1K0V-HUB] Executor exposes no loadstring")
 	end
 
 	local Chunk, CompileError = Compiler(Source, "=" .. Dependency.Label)
 	if not Chunk then
 		getgenv().ns__PhantomWare__Executed = false
-		error(string.format("[PhantomWare] Failed to compile %s: %s", Dependency.Label, tostring(CompileError)))
+		error(string.format("[R1K0V-HUB] Failed to compile %s: %s", Dependency.Label, tostring(CompileError)))
 	end
 
 	local Ok, Result = pcall(Chunk)
 	if not Ok then
 		getgenv().ns__PhantomWare__Executed = false
-		error(string.format("[PhantomWare] Failed to execute %s: %s", Dependency.Label, tostring(Result)))
+		error(string.format("[R1K0V-HUB] Failed to execute %s: %s", Dependency.Label, tostring(Result)))
 	end
 
 	return Result
@@ -636,12 +647,12 @@ local Library = LoadDependency("UI")
 
 if type(ImDrawing) ~= "table" then
 	getgenv().ns__PhantomWare__Executed = false
-	error("[PhantomWare] ImDrawing returned " .. typeof(ImDrawing) .. ", expected a table")
+	error("[R1K0V-HUB] ImDrawing returned " .. typeof(ImDrawing) .. ", expected a table")
 end
 
 if type(Library) ~= "table" then
 	getgenv().ns__PhantomWare__Executed = false
-	error("[PhantomWare] UI returned " .. typeof(Library) .. ", expected a table")
+	error("[R1K0V-HUB] UI returned " .. typeof(Library) .. ", expected a table")
 end
 
 local RoundSystemClientInterface = Module.__get("RoundSystemClientInterface")
@@ -4246,13 +4257,17 @@ end, function()
 end, RefreshTungTungSahur}, {Camera, Lighting, DeadBodyFolder, Module.Method}, {PlayerDataClientInterface.getPlayerData, PlayerDataUtils.getCasePacketData}, Module.ExecutorName)
 
 pcall(function()
+	if DiscordInvite == "" then
+		return
+	end
+
 	local Request = not isfile("NikoletoScripts/PhantomWare/PhantomForces/Cache/Discord.nscache") and (httprequest or http_request or request)
 	if Request then
 		if pcall(Request, {
 			Url = "http://127.0.0.1:6463/rpc?v=1", Method = "POST", Headers = {["Content-Type"] = "application/json", Origin = "https://discord.com"},
-			Body = HttpService:JSONEncode({cmd = "INVITE_BROWSER", nonce = HttpService:GenerateGUID(false), args = {code = "DsGCKtxxEN"}})
+			Body = HttpService:JSONEncode({cmd = "INVITE_BROWSER", nonce = HttpService:GenerateGUID(false), args = {code = DiscordInvite}})
 		}) then
-			writefile("NikoletoScripts/PhantomWare/PhantomForces/Cache/Discord.nscache", "DsGCKtxxEN")
+			writefile("NikoletoScripts/PhantomWare/PhantomForces/Cache/Discord.nscache", DiscordInvite)
 		end
 	end
 end)
