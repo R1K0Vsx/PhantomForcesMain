@@ -35,7 +35,11 @@ do
 			end
 
 			for _,Value in next, (getgc or get_gc)(true) do
-				if type(Value) == "table" and rawget(Value, "ScreenCull") and rawget(Value, "NetworkClient") then
+				local IsCache = type(Value) == "table" and (
+					(rawget(Value, "ScreenCull") and rawget(Value, "NetworkClient"))
+					or (rawget(Value, "ReplicationInterface") and rawget(Value, "PlayerDataClientInterface"))
+				)
+				if IsCache then
 					ModuleCache = {}
 					for Name, Data in next, Value do
 						ModuleCache[Name] = type(Data) == "table" and Data.module or Data
@@ -50,7 +54,16 @@ do
 		if not ModuleCache then
 			getgenv().ns__PhantomWare__Executed = false
 			pcall(setfflag or set_fflag, "DebugRunParallelLuaOnMainThread", "True")
-			return LocalPlayer:Kick("Error while accessing Game Modules, try rejoining through the desktop app, if this issue persists, please make a ticket in the discord server immediately.\ndiscord.gg/DsGCKtxxEN" .. (ExecutorName and (" | " .. ExecutorName) or ""))
+
+			local Flag = "unknown"
+			pcall(function()
+				local Getfflag = getfflag or get_fflag
+				if Getfflag then
+					Flag = tostring(Getfflag("DebugRunParallelLuaOnMainThread"))
+				end
+			end)
+
+			return LocalPlayer:Kick("Error while accessing Game Modules, try rejoining through the desktop app, if this issue persists, please make a ticket in the discord server immediately.\ndiscord.gg/DsGCKtxxEN" .. (ExecutorName and (" | " .. ExecutorName) or "") .. " | MainThread=" .. Flag)
 		end
 
 		ns__require, Method = function(Name)
