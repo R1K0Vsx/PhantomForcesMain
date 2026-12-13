@@ -798,6 +798,189 @@ local function GetActiveWeapon()
 	return ActiveWeaponController and ActiveWeaponController:getActiveWeapon()
 end
 
+--[[ Loadout persistente ------------------------------------------------
+     Guarda attachments y camo del loadout actual (los cuatro slots) y los
+     vuelve a escribir en el WeaponController cuando ejecutas Unlock All
+     otra vez. El objeto del controller es el mismo que usa el menu de
+     loadout, asi que el estado queda igual que si lo hubieras elegido a
+     mano. Se captura solo cuando el desbloqueo esta activo: en ese momento
+     la seleccion es local y el servidor no la recuerda.
+---------------------------------------------------------------------]]
+local Loadout = {
+	Path = "R1K0V/PhantomForces/Configs/Loadout.json",
+	Folder = "R1K0V/PhantomForces/Configs",
+	SlotNames = {"Primary", "Secondary", "Knife", "Grenade"},
+	Cache = nil,
+	NextCapture = 0,
+}
+
+local function LoadoutCopy(Value, Depth)
+	local ValueType = type(Value)
+	if ValueType == "string" or ValueType == "number" or ValueType == "boolean" then
+		return Value
+	end
+	if ValueType ~= "table" or Depth > 5 then
+		return nil
+	end
+
+	local Out = {}
+	for Key, Item in next, Value do
+		if type(Key) == "string" or type(Key) == "number" then
+			local Copied = LoadoutCopy(Item, Depth + 1)
+			if Copied ~= nil then
+				Out[Key] = Copied
+			end
+		end
+	end
+	return Out
+end
+
+local function LoadoutWrite(Object, Field, Source)
+	local Copy = LoadoutCopy(Source, 0)
+	if Copy == nil then
+		return false
+	end
+
+	local Current = Object[Field]
+	if type(Current) == "table" then
+		table.clear(Current)
+		for Key, Value in next, Copy do
+			Current[Key] = Value
+		end
+		return true
+	end
+
+	Object[Field] = Copy
+	return true
+end
+
+function Loadout.Read()
+	if Loadout.Cache then
+		return Loadout.Cache
+	end
+
+	local Ok, Body = pcall(function()
+		if not isfile(Loadout.Path) then
+			return nil
+		end
+		return readfile(Loadout.Path)
+	end)
+	if not Ok or type(Body) ~= "string" or #Body == 0 then
+		return nil
+	end
+
+	local Decoded
+	Ok = pcall(function()
+		Decoded = HttpService:JSONDecode(Body)
+	end)
+	if not Ok or type(Decoded) ~= "table" or type(Decoded.Slots) ~= "table" then
+		return nil
+	end
+
+	Loadout.Cache = Decoded
+	return Decoded
+end
+
+function Loadout.Capture()
+	local Controller = GetActiveWeaponController()
+	if not Controller then
+		return false, "sin controller"
+	end
+
+	local Ok, Weapons = pcall(function()
+		return Controller:getWeapons()
+	end)
+	if not Ok or type(Weapons) ~= "table" then
+		return false, "getWeapons fallo"
+	end
+
+	local Saved, Count = {Version = 1, SavedAt = os.time(), Slots = {}}, 0
+	for Index, SlotName in ipairs(Loadout.SlotNames) do
+		local Object = Weapons[Index]
+		if type(Object) == "table" and type(Object.weaponName) == "string" then
+			Saved.Slots[SlotName] = {
+				Name = Object.weaponName,
+				Attachments = LoadoutCopy(Object.weaponAttachments, 0),
+				Camo = LoadoutCopy(Object.weaponCamo, 0),
+			}
+			Count += 1
+		end
+	end
+
+	if Count == 0 then
+		return false, "loadout vacio"
+	end
+
+	local Encoded
+	Ok = pcall(function()
+		Encoded = HttpService:JSONEncode(Saved)
+	end)
+	if not Ok then
+		return false, "encode fallo"
+	end
+
+	pcall(function()
+		if not isfolder(Loadout.Folder) then
+			makefolder(Loadout.Folder)
+		end
+		writefile(Loadout.Path, Encoded)
+	end)
+
+	Loadout.Cache = Saved
+	return true, Count
+end
+
+function Loadout.Apply()
+	local Saved = Loadout.Read()
+	if not Saved then
+		return 0, 0
+	end
+
+	local Controller = GetActiveWeaponController()
+	if not Controller then
+		return 0, 0
+	end
+
+	local Ok, Weapons = pcall(function()
+		return Controller:getWeapons()
+	end)
+	if not Ok or type(Weapons) ~= "table" then
+		return 0, 0
+	end
+
+	local Applied, Total = 0, 0
+	for Index, SlotName in ipairs(Loadout.SlotNames) do
+		local Want, Object = Saved.Slots[SlotName], Weapons[Index]
+		if type(Want) == "table" and type(Object) == "table" and Object.weaponName == Want.Name then
+			Total += 1
+			local Wrote = false
+			if Want.Attachments ~= nil then
+				Wrote = LoadoutWrite(Object, "weaponAttachments", Want.Attachments) or Wrote
+			end
+			if Want.Camo ~= nil then
+				Wrote = LoadoutWrite(Object, "weaponCamo", Want.Camo) or Wrote
+			end
+			if Wrote then
+				Applied += 1
+			end
+		end
+	end
+
+	return Applied, Total
+end
+
+function Loadout.QueueCapture()
+	local Now = os.clock()
+	if Now < Loadout.NextCapture then
+		return
+	end
+
+	Loadout.NextCapture = Now + 1
+	task.delay(0.35, function()
+		pcall(Loadout.Capture)
+	end)
+end
+
 local LocalHead
 local function GetLocalPosition()
 	if not LocalHead or not LocalHead.Parent then
@@ -4084,6 +4267,11 @@ NetworkClient.send = function(self, Packet, ...)
 	elseif Packet == "spawn" then
 		IsSpawned, ThirdPersonModule.IsSpawned = true, true
 		table.clear(FakeLag)
+		if Miscellaneous.ClientSessionUnlocks_AttachmentsUnlocked or Miscellaneous.ClientSessionUnlocks_CamosUnlocked then
+			task.delay(0.5, function()
+				pcall(Loadout.Apply)
+			end)
+		end
 		return NetworkClientSend(self, Packet, ...)
 	end
 
@@ -4216,7 +4404,13 @@ NetworkClient.send = function(self, Packet, ...)
 		end
 		Fuse = GrenadeModule:GetFuse(Position, Velocity, Fuse)
 		return NetworkClientSend(self, Packet, Position, Velocity, Time, Fuse)
-	elseif (Packet == "falldamage" and Miscellaneous.Movement_NoFallDamage) or (Packet == "changeCamo" and Miscellaneous.ClientSessionUnlocks_CamosUnlocked) or (Packet == "changeweapon" and (...) == "Knife" and Miscellaneous.ClientSessionUnlocks_KnivesUnlocked) or (Packet == "changeAttachment" and Miscellaneous.ClientSessionUnlocks_AttachmentsUnlocked) then
+	elseif Packet == "changeCamo" and Miscellaneous.ClientSessionUnlocks_CamosUnlocked then
+		Loadout.QueueCapture()
+		return
+	elseif Packet == "changeAttachment" and Miscellaneous.ClientSessionUnlocks_AttachmentsUnlocked then
+		Loadout.QueueCapture()
+		return
+	elseif (Packet == "falldamage" and Miscellaneous.Movement_NoFallDamage) or (Packet == "changeweapon" and (...) == "Knife" and Miscellaneous.ClientSessionUnlocks_KnivesUnlocked) then
 		return
 	end
 
@@ -4268,4 +4462,4 @@ end, function()
 			Character:setWalkSpeedMult(Weapon._aiming and Weapon:getActiveAimStat("aimwalkspeedmult") or 1)
 		end
 	end
-end, RefreshTungTungSahur}, {Camera, Lighting, DeadBodyFolder, Module.Method}, {PlayerDataClientInterface.getPlayerData, PlayerDataUtils.getCasePacketData}, Module.ExecutorName)
+end, RefreshTungTungSahur, Loadout.Apply, Loadout.Capture}, {Camera, Lighting, DeadBodyFolder, Module.Method}, {PlayerDataClientInterface.getPlayerData, PlayerDataUtils.getCasePacketData}, Module.ExecutorName)
