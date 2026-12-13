@@ -556,7 +556,8 @@ local Miscellaneous = {
 
 	ClientSessionUnlocks_AttachmentsUnlocked = false,
 	ClientSessionUnlocks_CamosUnlocked = false,
-	ClientSessionUnlocks_KnivesUnlocked = false
+	ClientSessionUnlocks_KnivesUnlocked = false,
+	ClientSessionUnlocks_WeaponsUnlocked = false
 }
 
 local LightingCache = {
@@ -1227,10 +1228,11 @@ ns__hooktablefunction(PlayerDataUtils, "ownsAttachment", function(Helper, Origin
 end, PlayerDataClientInterface.getPlayerData)
 
 ns__hooktablefunction(PlayerDataUtils, "ownsWeapon", function(Helper, Original, Player, WeaponName)
-	if Miscellaneous.ClientSessionUnlocks_KnivesUnlocked then
+	local AllWeapons = Miscellaneous.ClientSessionUnlocks_WeaponsUnlocked
+	if AllWeapons or Miscellaneous.ClientSessionUnlocks_KnivesUnlocked then
 		local Source = Helper(WeaponName)
 		local Data = Source and Source.baseWeaponData
-		if Data and Data.type == "KNIFE" then
+		if Data and not Data.supertest and (AllWeapons or Data.type == "KNIFE") then
 			return true
 		end
 	end
