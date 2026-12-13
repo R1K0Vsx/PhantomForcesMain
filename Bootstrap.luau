@@ -21,7 +21,25 @@ local LocalPlayer = Players.LocalPlayer
 
 local Repo = {Owner = "R1K0Vsx", Branch = "main"}
 local HubName = "R1K0V-HUB"
-local DiscordInvite = "" -- acá va tu invitación cuando la tengas
+
+--[[ Kick — false = el bootstrap se detiene con aviso, sin patear ------
+     true vuelve al comportamiento viejo.
+--------------------------------------------------------------------]]
+local KickOnFailure = false
+
+local function Stop(Message)
+    warn("[R1K0V-HUB] " .. Message)
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "R1K0V-HUB",
+            Text = tostring(Message):sub(1, 180),
+            Duration = 8,
+        })
+    end)
+    if KickOnFailure then
+        return LocalPlayer:Kick(Message)
+    end
+end
 
 local function Raw(Repository, Path)
     return string.format("https://raw.githubusercontent.com/%s/%s/refs/heads/%s/%s", Repo.Owner, Repository, Repo.Branch, Path)
@@ -29,13 +47,13 @@ end
 
 local SelfPath = Raw("PhantomForcesMain", "Bootstrap.luau")
 local MainPath = Raw("PhantomForcesMain", "Main.luau")
-local OldBase, Base = "NikoletoScripts/PhantomWare/", "NikoletoScripts/PhantomWare/PhantomForces/"
+local OldBase, Base = "R1K0V/", "R1K0V/PhantomForces/"
 
 local function CacheBusted(Url)
     return Url .. (string.find(Url, "?", 1, true) and "&" or "?") .. "v=" .. tostring(os.time())
 end
 
-for _,Path in {"NikoletoScripts", OldBase, Base} do
+for _,Path in {"R1K0V", OldBase, Base} do
     if not isfolder(Path) then
         makefolder(Path)
     end
@@ -77,18 +95,18 @@ end
 local Getgc, Getfflag, Setfflag = getgc or get_gc, getfflag or get_fflag, setfflag or set_fflag
 for Function, Missing in {["getgc"] = not Getgc, ["getfflag"] = not Getfflag, ["setfflag"] = not Setfflag} do
     if Missing then
-        return LocalPlayer:Kick("Exploit not supported.\nReason: Missing function " .. Function)
+        return Stop("Missing executor function: " .. Function .. ". Stopped without kicking.")
     end
 end
 
 local Success, Error = pcall(Setfflag, "", "")
 if not Success and Error and string.find(string.lower(tostring(Error)), "not allowed") then
-    return LocalPlayer:Kick("Please check your executor's settings and allow 'setfflag'")
+    return Stop("setfflag is blocked in this executor. Enable it and re-execute. Stopped without kicking.")
 end
 
 local _Success, DebugRunParallelLuaOnMainThread = pcall(Getfflag, "DebugRunParallelLuaOnMainThread")
 if not _Success then
-    return LocalPlayer:Kick("Exploit not supported.\nReason: Error while calling function 'getfflag'")
+    return Stop("getfflag failed: " .. tostring(DebugRunParallelLuaOnMainThread) .. ". Stopped without kicking.")
 end
 
 if string.lower(tostring(DebugRunParallelLuaOnMainThread)) == "true" then
@@ -111,12 +129,12 @@ if QueueOnTeleport then
 
         local Getfflag = getfflag or get_fflag
         if type(Getfflag) ~= "function" then
-            return LocalPlayer:Kick("Exploit not supported.\nReason: Missing function getfflag")
+            return warn("[R1K0V-HUB] Missing getfflag after rejoin. Re-execute manually.")
         end
 
         local Success, DebugRunParallelLuaOnMainThread = pcall(Getfflag, "DebugRunParallelLuaOnMainThread")
         if not Success then
-            return LocalPlayer:Kick("Exploit not supported.\nReason: Error while calling function 'getfflag'")
+            return warn("[R1K0V-HUB] getfflag failed after rejoin: " .. tostring(DebugRunParallelLuaOnMainThread))
         end
 
         if string.lower(tostring(DebugRunParallelLuaOnMainThread)) == "true" then
@@ -177,9 +195,5 @@ task.delay(0.35, function()
         task.wait(0.35)
     end
 
-    local Invite = DiscordInvite ~= "" and ("\n\nIf the issue persists, open a support ticket in our Discord server:\n" .. DiscordInvite) or ""
-    LocalPlayer:Kick("Teleport failed. Please follow these steps to fix the issue:\n1. Click Leave to return to the Roblox Desktop App.\n2. Rejoin Phantom Forces directly from the Desktop App.\n3. Wait for the game to load, then execute " .. HubName .. " again." .. Invite)
-    if DiscordInvite ~= "" then
-        pcall(setclipboard, DiscordInvite)
-    end
+    Stop("Teleport failed. Leave, rejoin, and execute " .. HubName .. " again.")
 end)
