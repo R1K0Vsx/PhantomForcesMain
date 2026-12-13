@@ -4,18 +4,12 @@
 	Dependencies: ImDrawing/Drawing.luau + Lib/UI.luau
 ]]
 
-if getgenv().ns__PhantomWare__Executed then
+if getgenv().R1K0V__Executed then
 	return
 end
 
-getgenv().ns__PhantomWare__Executed = true
+getgenv().R1K0V__Executed = true
 pcall(clearteleportqueue or clear_teleport_queue or clearqueueonteleport)
-
---[[ Branding — editá esta línea ---------------------------------------
-     DiscordInvite: vacío quita el enlace de los mensajes y desactiva
-     el auto-join. Pegá tu invitación (ej: "discord.gg/tuservidor").
---------------------------------------------------------------------]]
-local DiscordInvite = ""
 
 local LocalPlayer, MenuScreenGui, Module
 do
@@ -81,7 +75,7 @@ do
 		Warned = true
 		-- Si un módulo no aparece, la corrida está condenada: se libera el
 		-- candado de re-ejecución para que puedas volver a correr el script.
-		getgenv().ns__PhantomWare__Executed = false
+		getgenv().R1K0V__Executed = false
 
 		local Message = "Module '" .. tostring(Name) .. "' not available. Features that need it will fail."
 		warn("[R1K0V-HUB] " .. Message)
@@ -137,7 +131,7 @@ do
 end
 
 local clonerefFunction = cloneref or clone_ref or clonereference or clone_reference
-local ns__cloneref = clonerefFunction and function(Object)
+local r1k__cloneref = clonerefFunction and function(Object)
 	local Success, Result = pcall(clonerefFunction, Object)
 	return Success and Result or Object
 end or function(Object)
@@ -150,9 +144,9 @@ local TweenService = game:GetService("TweenService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
-local CoreGui = ns__cloneref(game:GetService("CoreGui"))
+local CoreGui = r1k__cloneref(game:GetService("CoreGui"))
 local Debris = game:GetService("Debris")
-local Terrain = ns__cloneref(workspace:WaitForChild("Terrain", 9e9))
+local Terrain = r1k__cloneref(workspace:WaitForChild("Terrain", 9e9))
 
 local IgnoreFolder = workspace:WaitForChild("Ignore", 9e9)
 local DeadBodyFolder = IgnoreFolder:WaitForChild("DeadBody", 9e9)
@@ -636,25 +630,25 @@ local function LoadDependency(Name)
 	end
 
 	if not Source then
-		getgenv().ns__PhantomWare__Executed = false
+		getgenv().R1K0V__Executed = false
 		error(string.format("[R1K0V-HUB] Failed to fetch %s: %s", Dependency.Label, LastError or "no source"))
 	end
 
 	local Compiler = loadstring or load
 	if type(Compiler) ~= "function" then
-		getgenv().ns__PhantomWare__Executed = false
+		getgenv().R1K0V__Executed = false
 		error("[R1K0V-HUB] Executor exposes no loadstring")
 	end
 
 	local Chunk, CompileError = Compiler(Source, "=" .. Dependency.Label)
 	if not Chunk then
-		getgenv().ns__PhantomWare__Executed = false
+		getgenv().R1K0V__Executed = false
 		error(string.format("[R1K0V-HUB] Failed to compile %s: %s", Dependency.Label, tostring(CompileError)))
 	end
 
 	local Ok, Result = pcall(Chunk)
 	if not Ok then
-		getgenv().ns__PhantomWare__Executed = false
+		getgenv().R1K0V__Executed = false
 		error(string.format("[R1K0V-HUB] Failed to execute %s: %s", Dependency.Label, tostring(Result)))
 	end
 
@@ -665,12 +659,12 @@ local ImDrawing = LoadDependency("ImDrawing")
 local Library = LoadDependency("UI")
 
 if type(ImDrawing) ~= "table" then
-	getgenv().ns__PhantomWare__Executed = false
+	getgenv().R1K0V__Executed = false
 	error("[R1K0V-HUB] ImDrawing returned " .. typeof(ImDrawing) .. ", expected a table")
 end
 
 if type(Library) ~= "table" then
-	getgenv().ns__PhantomWare__Executed = false
+	getgenv().R1K0V__Executed = false
 	error("[R1K0V-HUB] UI returned " .. typeof(Library) .. ", expected a table")
 end
 
@@ -939,7 +933,7 @@ local function CanSee(Part, Name, CenterOnly)
 	end
 end
 
-local function ns__hooktablefunction(Table, Index, Replacement, Helper)
+local function r1k__hooktablefunction(Table, Index, Replacement, Helper)
     local Original = Table[Index]
     Table[Index] = Helper and function(...)
 		return Replacement(Helper, Original, ...)
@@ -960,7 +954,7 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 	local IsFirearmObject = ObjectModule == FirearmObject
 	local IsGrenadeObject = ObjectModule == GrenadeObject
 
-	ns__hooktablefunction(ObjectModule, "step", function(Original, self, ...)
+	r1k__hooktablefunction(ObjectModule, "step", function(Original, self, ...)
 		local Offset, Spin = self._weaponData.mainoffset, CFrame.identity
 		local CustomOffset, CustomPitch = Visuals.ViewModel_CustomOffset,  Visuals.ViewModel_CustomPitch
 		local CustomYaw, CustomRoll = Visuals.ViewModel_CustomYaw, Visuals.ViewModel_CustomRoll
@@ -991,14 +985,14 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 		return Original(self, ...)
 	end)
 
-	ns__hooktablefunction(ObjectModule, "getAnimLength", function(Original, self, Name, ...)
+	r1k__hooktablefunction(ObjectModule, "getAnimLength", function(Original, self, Name, ...)
 		if Miscellaneous.WeaponMods_InstantEquipUnequip and string.find(string.lower(Name), "equip") then
 			return 0
 		end
 		return Original(self, Name, ...)
 	end)
 
-	ns__hooktablefunction(ObjectModule, "getWeaponStat", function(Original, self, Stat, ...)
+	r1k__hooktablefunction(ObjectModule, "getWeaponStat", function(Original, self, Stat, ...)
 		if Stat == "walkspeed" and Miscellaneous.Movement_NoWeaponWeight then
 			return math.max(Original(self, Stat, ...), 14)
 		elseif (Stat == "unequiptime" or Stat == "equiptime") and Miscellaneous.WeaponMods_InstantEquipUnequip then
@@ -1021,12 +1015,12 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 	end)
 
 	if IsFirearmObject then
-		ns__hooktablefunction(ObjectModule, "getFirerate", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "getFirerate", function(Original, self, ...)
 			return Original(self, ...) * (Miscellaneous.WeaponMods_FireRateChanger and Miscellaneous.WeaponMods_FireRateChangerAmount or 1)
 		end)
 
 		for _,Name in ipairs({"shoot", "fireRound"}) do
-			ns__hooktablefunction(ObjectModule, Name, function(Original, self, ...)
+			r1k__hooktablefunction(ObjectModule, Name, function(Original, self, ...)
 				if Aiming.RageBot_Enabled and Aiming.RageBot_BlockShooting then
 					self._auto, self._burst = false, 0
 					return
@@ -1035,19 +1029,19 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 			end)
 		end
 
-		ns__hooktablefunction(ObjectModule, "computeWalkSway", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "computeWalkSway", function(Original, self, ...)
 			return Miscellaneous.WeaponMods_NoWalkSway and Original(self, 0, 0) or Original(self, ...)
 		end)
 
-		ns__hooktablefunction(ObjectModule, "computeGunSway", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "computeGunSway", function(Original, self, ...)
 			return Miscellaneous.WeaponMods_NoWeaponSway and CFrame.identity or Original(self, ...)
 		end)
 
-		ns__hooktablefunction(ObjectModule, "getFiremode", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "getFiremode", function(Original, self, ...)
 			return Miscellaneous.WeaponMods_AutomaticGun or Original(self, ...)
 		end)
 
-		ns__hooktablefunction(ObjectModule, "getActiveAimStat", function(Original, self, Stat, ...)
+		r1k__hooktablefunction(ObjectModule, "getActiveAimStat", function(Original, self, Stat, ...)
 			if Stat == "aimwalkspeedmult" and Miscellaneous.Movement_NoWeaponWeight and not Miscellaneous.Movement_NoWeaponWeightIgnoreADS then
 				return math.max(Original(self, Stat, ...), 1)
 			elseif (Stat == "aimspeed" or Stat == "unaimspeed" or Stat == "magnifyspeed") and Miscellaneous.WeaponMods_InstantAim then
@@ -1058,7 +1052,7 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 			return Original(self, Stat, ...)
 		end)
 
-		ns__hooktablefunction(ObjectModule, "reload", function(Original, self)
+		r1k__hooktablefunction(ObjectModule, "reload", function(Original, self)
 			if self:isEquipping() or self:isUnequipping() or self:isChambering() then
 				return
 			end
@@ -1071,14 +1065,14 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 			return Original(self)
 		end)
 	elseif IsGrenadeObject then
-		ns__hooktablefunction(ObjectModule, "modelSway", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "modelSway", function(Original, self, ...)
 			if Miscellaneous.WeaponMods_NoWeaponSway then
 				return CFrame.identity
 			end
 			return Original(self, ...)
 		end)
 	else
-		ns__hooktablefunction(ObjectModule, "meleeSway", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "meleeSway", function(Original, self, ...)
 			if Miscellaneous.WeaponMods_NoWeaponSway then
 				return CFrame.identity
 			end
@@ -1087,7 +1081,7 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 	end
 
 	if not IsFirearmObject then
-		ns__hooktablefunction(ObjectModule, "walkSway", function(Original, self, ...)
+		r1k__hooktablefunction(ObjectModule, "walkSway", function(Original, self, ...)
 			if Miscellaneous.WeaponMods_NoWalkSway then
 				return CFrame.identity
 			end
@@ -1096,7 +1090,7 @@ for _,ObjectModule in ipairs({FirearmObject, GrenadeObject, MeleeObject}) do
 	end
 end
 
-ns__hooktablefunction(Module.__get("RecoilSprings"), "applyImpulse", function(Original, self, Offset, Scale)
+r1k__hooktablefunction(Module.__get("RecoilSprings"), "applyImpulse", function(Original, self, Offset, Scale)
 	local Value = Miscellaneous.WeaponMods_RecoilAdjustment * 0.01
 	if Value == 0 then
 		return
@@ -1106,7 +1100,7 @@ ns__hooktablefunction(Module.__get("RecoilSprings"), "applyImpulse", function(Or
 	return Original(self, Offset, Scale)
 end)
 
-ns__hooktablefunction(Module.__get("CharacterObject"), "preSimulationStep", function(Original, self, DeltaTime)
+r1k__hooktablefunction(Module.__get("CharacterObject"), "preSimulationStep", function(Original, self, DeltaTime)
 	Original(self, DeltaTime)
 
 	local ActiveWeapon = Miscellaneous.Movement_Speed and not Miscellaneous.Movement_SpeedIgnoreADS and GetActiveWeapon()
@@ -1163,7 +1157,7 @@ ns__hooktablefunction(Module.__get("CharacterObject"), "preSimulationStep", func
 	end
 end)
 
-ns__hooktablefunction(Module.__get("CharacterObject"), "takeStamina", function(Original, self, ...)
+r1k__hooktablefunction(Module.__get("CharacterObject"), "takeStamina", function(Original, self, ...)
 	if Miscellaneous.Movement_InfiniteStamina then
 		self:setStamina(1)
 		return 1
@@ -1226,7 +1220,7 @@ local function GetAntiAimAngles(Angles)
 	return Vector3.new(Pitch, Yaw, Angles.Z) * 0.99
 end
 
-local SphereHandleAdornment = ns__cloneref(Instance.new("SphereHandleAdornment"))
+local SphereHandleAdornment = r1k__cloneref(Instance.new("SphereHandleAdornment"))
 SphereHandleAdornment.Radius = 0.25
 SphereHandleAdornment.Color3 = Color3.fromRGB(255, 50, 50)
 SphereHandleAdornment.ZIndex = 5
@@ -1234,7 +1228,7 @@ SphereHandleAdornment.AlwaysOnTop = true
 SphereHandleAdornment.Adornee = Terrain
 SphereHandleAdornment.Parent = CoreGui
 
-ns__hooktablefunction(PlayerDataUtils, "ownsAttachment", function(Helper, Original, PlayerData, AttachmentName, WeaponName, Slot, ...)
+r1k__hooktablefunction(PlayerDataUtils, "ownsAttachment", function(Helper, Original, PlayerData, AttachmentName, WeaponName, Slot, ...)
 	if Miscellaneous.ClientSessionUnlocks_AttachmentsUnlocked and PlayerData == Helper() then
 		local WeaponData = ContentInterface.getWeaponData(WeaponName)
 		local AttachmentData = ContentInterface.getAttachmentData(AttachmentName, WeaponName, Slot)
@@ -1245,7 +1239,7 @@ ns__hooktablefunction(PlayerDataUtils, "ownsAttachment", function(Helper, Origin
 	return Original(PlayerData, AttachmentName, WeaponName, Slot, ...)
 end, PlayerDataClientInterface.getPlayerData)
 
-ns__hooktablefunction(PlayerDataUtils, "ownsWeapon", function(Helper, Original, Player, WeaponName)
+r1k__hooktablefunction(PlayerDataUtils, "ownsWeapon", function(Helper, Original, Player, WeaponName)
 	local AllWeapons = Miscellaneous.ClientSessionUnlocks_WeaponsUnlocked
 	if AllWeapons or Miscellaneous.ClientSessionUnlocks_KnivesUnlocked then
 		local Source = Helper(WeaponName)
@@ -1266,15 +1260,15 @@ function BulletTracerModule:Render(StartPosition, Direction, Index, EndPosition)
 	local Type = Visuals[Index .. "Type"]
 	local FadeMode = Visuals[Index .. "FadeMode"]
 
-	local Attachment0 = ns__cloneref(Instance.new("Attachment"))
+	local Attachment0 = r1k__cloneref(Instance.new("Attachment"))
 	Attachment0.Parent = Terrain
 	Attachment0.Position = StartPosition
-	local Attachment1 = ns__cloneref(Instance.new("Attachment"))
+	local Attachment1 = r1k__cloneref(Instance.new("Attachment"))
 	Attachment1.Parent = Terrain
 	local RaycastResult = not EndPosition and workspace:Raycast(StartPosition, Direction, BulletRaycastParams)
 	Attachment1.Position = EndPosition or (RaycastResult and RaycastResult.Position or (StartPosition + Direction))
 
-	local Beam = ns__cloneref(Instance.new("Beam"))
+	local Beam = r1k__cloneref(Instance.new("Beam"))
 	Beam.FaceCamera = true
 	Beam.TextureMode = Enum.TextureMode.Wrap
 	Beam.TextureLength = 30
@@ -1350,7 +1344,7 @@ pcall(function()
 		end
 	end
 
-	local ContentProvider = ns__cloneref(game:GetService("ContentProvider"))
+	local ContentProvider = r1k__cloneref(game:GetService("ContentProvider"))
 	task.spawn(ContentProvider.PreloadAsync, ContentProvider, Assets)
 end)
 
@@ -1369,7 +1363,7 @@ AudioSystem.playSoundId = function(AssetId, Priority, Volume, Pitch, ...)
 	return PlaySoundId(AssetId, Priority, Volume, Pitch, ...)
 end
 
-ns__hooktablefunction(Module.__get("MainCameraObject"), "step", function(Original, self, DeltaTime, ...)
+r1k__hooktablefunction(Module.__get("MainCameraObject"), "step", function(Original, self, DeltaTime, ...)
 	local LocalCharacter, Speed
 	if Visuals.Camera_NoBob then
 		LocalCharacter = GetLocalCharacter()
@@ -1390,7 +1384,7 @@ ns__hooktablefunction(Module.__get("MainCameraObject"), "step", function(Origina
 	end
 end)
 
-local FlashlightPart = ns__cloneref(Instance.new("Part"))
+local FlashlightPart = r1k__cloneref(Instance.new("Part"))
 FlashlightPart.Anchored = true
 FlashlightPart.CanCollide = false
 FlashlightPart.CanQuery = false
@@ -1399,7 +1393,7 @@ FlashlightPart.Transparency = 1
 FlashlightPart.Size = Vector3.new(0.1, 0.1, 0.1)
 FlashlightPart.Parent = workspace
 
-local SpotLight = ns__cloneref(Instance.new("SpotLight"))
+local SpotLight = r1k__cloneref(Instance.new("SpotLight"))
 SpotLight.Brightness = 4
 SpotLight.Range = 60
 SpotLight.Angle = 70
@@ -1407,7 +1401,7 @@ SpotLight.Color = Color3.fromRGB(255, 255, 255)
 SpotLight.Shadows = true
 SpotLight.Parent = FlashlightPart
 
-ns__hooktablefunction(Module.__get("ScreenCull"), "step", function(Original)
+r1k__hooktablefunction(Module.__get("ScreenCull"), "step", function(Original)
 	if Visuals.Camera_ThirdPerson then
 		local CameraOffset = Vector3.new(Visuals.Camera_ThirdPersonOffsetX, Visuals.Camera_ThirdPersonOffsetY, Visuals.Camera_ThirdPersonOffsetZ)
 		local Collided = false
@@ -1461,10 +1455,10 @@ local function OnDeadBody(Body, Update)
 			for _,Part in Body:QueryDescendants("BasePart") do
 				Mass += Part:GetMass()
 			end
-			local Attachment = ns__cloneref(Instance.new("Attachment", Torso))
-			Attachment.Name = "ns__RagdollFloat"
+			local Attachment = r1k__cloneref(Instance.new("Attachment", Torso))
+			Attachment.Name = "r1k__RagdollFloat"
 			Attachment.WorldPosition = Torso.AssemblyCenterOfMass
-			local Velocity = ns__cloneref(Instance.new("LinearVelocity"))
+			local Velocity = r1k__cloneref(Instance.new("LinearVelocity"))
 			Velocity.Attachment0 = Attachment
 			Velocity.RelativeTo = Enum.ActuatorRelativeTo.World
 			Velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Line
@@ -1506,7 +1500,7 @@ end
 
 DeadBodyFolder.ChildAdded:Connect(OnDeadBody)
 
-ns__hooktablefunction(HudCrosshairsInterface, "enable", function(Original)
+r1k__hooktablefunction(HudCrosshairsInterface, "enable", function(Original)
 	Original()
 	if Visuals.Combat_CustomCrosshair and IsSpawned then
 		Crosshair.Visible = false
@@ -2068,7 +2062,7 @@ function ESPModule:Update(LocalHeadPosition, Now)
 
 			local Highlight = self.Highlights[Player]
 			if not Highlight then
-				Highlight = ns__cloneref(Instance.new("Highlight"))
+				Highlight = r1k__cloneref(Instance.new("Highlight"))
 				Highlight.Parent = CoreGui
 				self.Highlights[Player] = Highlight
 			end
@@ -2346,7 +2340,7 @@ function ESPModule:Update(LocalHeadPosition, Now)
 	end
 end
 
-ns__hooktablefunction(AudioSystem, "playSound", function(Original, Name, ...)
+r1k__hooktablefunction(AudioSystem, "playSound", function(Original, Name, ...)
 	if Miscellaneous.SoundOverride_Hit and Name == "hitmarker" or Miscellaneous.SoundOverride_Kill and (Name == "killshot" or Name == "headshotkill") then
 		local Index = "SoundOverride_" .. (Name == "hitmarker" and "Hit" or "Kill")
 		local Volume = Miscellaneous[Index .. "CustomVolume"] and Miscellaneous[Index .. "Volume"] or select(3, ...)
@@ -2383,7 +2377,7 @@ ns__hooktablefunction(AudioSystem, "playSound", function(Original, Name, ...)
 				OldRing.Adornment:Destroy()
 			end
 
-			local CylinderHandleAdornment, Duration = ns__cloneref(Instance.new("CylinderHandleAdornment")), Visuals.ESPVisuals_SoundRingsDuration
+			local CylinderHandleAdornment, Duration = r1k__cloneref(Instance.new("CylinderHandleAdornment")), Visuals.ESPVisuals_SoundRingsDuration
 			CylinderHandleAdornment.Adornee = Terrain
 			CylinderHandleAdornment.Parent = Terrain
 			CylinderHandleAdornment.AlwaysOnTop = not Visuals.ESPVisuals_SoundRingsOccluded
@@ -2676,9 +2670,9 @@ function GrenadeModule:UpdateTrajectory()
 
 	local Segments, SegmentsNeeded = self.Segments, #Points - 1
 	for Index = #Segments + 1, SegmentsNeeded do
-		local Attachment0 = ns__cloneref(Instance.new("Attachment"))
-		local Attachment1 = ns__cloneref(Instance.new("Attachment"))
-		local Beam = ns__cloneref(Instance.new("Beam"))
+		local Attachment0 = r1k__cloneref(Instance.new("Attachment"))
+		local Attachment1 = r1k__cloneref(Instance.new("Attachment"))
+		local Beam = r1k__cloneref(Instance.new("Beam"))
 		Beam.FaceCamera = true
 		Beam.LightEmission = 1
 		Beam.Texture = ""
@@ -2942,7 +2936,7 @@ local function GetBulletVelocity(Origin, Target, Speed)
 	return Gravity * Time * 0.5 + Displacement / Time, Time
 end
 
-local ns__mousemoverel = mousemoverel or mouse_moverel or function(...)
+local r1k__mousemoverel = mousemoverel or mouse_moverel or function(...)
 	return Library:Notify("Required function for Mouse Aimbot is not supported, Mouse Aimbot won't function.", 6.75) or (...)
 end
 
@@ -3131,7 +3125,7 @@ function AimingModule:UpdateAimbot(LocalHeadPosition, Now)
 	end
 
 	if AimbotType == "Mouse" and not Library.Toggled then
-		ns__mousemoverel((TargetScreen.X - ScreenXCenter) / Smoothness, (TargetScreen.Y - ScreenYCenter) / Smoothness)
+		r1k__mousemoverel((TargetScreen.X - ScreenXCenter) / Smoothness, (TargetScreen.Y - ScreenYCenter) / Smoothness)
 	elseif AimbotType == "Camera" then
 		local Direction = (TargetPosition - CameraCFrame.Position).Unit
 		if Smoothness > 1 then
@@ -3550,7 +3544,7 @@ function AimingModule:UpdateRageBot()
 	end
 end
 
-ns__hooktablefunction(Module.__get("BulletObject"), "new", function(Original, Data)
+r1k__hooktablefunction(Module.__get("BulletObject"), "new", function(Original, Data)
 	if not Data.onplayerhit then
 		return Original(Data)
 	end
@@ -3710,7 +3704,7 @@ Effects.muzzleflash = function(Barrel, Hide, Scale)
 	end
 end
 
-ns__hooktablefunction(Module.__get("ThirdPersonObject"), "popCharacterModel", function(Original, self)
+r1k__hooktablefunction(Module.__get("ThirdPersonObject"), "popCharacterModel", function(Original, self)
 	local Character, Position = Original(self)
 	LastHit[self._player] = (Visuals.Combat_HitGhosts and LastHit[self._player] and RenderHitGhost(Character:Clone())) or nil
 	return Character, Position
@@ -3721,7 +3715,7 @@ ReplicatedStorage:WaitForChild("RemoteEvent", 6e9).OnClientEvent:Connect(functio
 		if Miscellaneous.Extras_HopOnVotekick and (...) == LocalPlayer.Name then
 			local TeleportService = game:GetService("TeleportService")
 			pcall(function()
-				local File = "NikoletoScripts/PhantomWare/PhantomForces/Cache/" .. LocalPlayer.UserId .. ".json"
+				local File = "R1K0V/PhantomForces/Cache/" .. LocalPlayer.UserId .. ".json"
 				local Blocked = isfile(File) and HttpService:JSONDecode(readfile(File)) or {}
 				Blocked[game.JobId] = true
 				writefile(File, HttpService:JSONEncode(Blocked))
@@ -3844,7 +3838,7 @@ ReplicatedStorage:WaitForChild("RemoteEvent", 6e9).OnClientEvent:Connect(functio
 		end
 
 		if Visuals.Combat_HitParticles then
-			local Preset, Part = ParticleEffects[Visuals.Combat_HitParticleEffect], ns__cloneref(Instance.new("Part"))
+			local Preset, Part = ParticleEffects[Visuals.Combat_HitParticleEffect], r1k__cloneref(Instance.new("Part"))
 			Part.Anchored = true
 			Part.CanCollide = false
 			Part.CanQuery = false
@@ -3853,7 +3847,7 @@ ReplicatedStorage:WaitForChild("RemoteEvent", 6e9).OnClientEvent:Connect(functio
 			Part.Size = Vector3.new(0.5, 0.5, 0.5)
 			Part.CFrame = CFrame.new((select(3, ...)))
 			Part.Parent = workspace
-			local Emitter = ns__cloneref(Instance.new("ParticleEmitter"))
+			local Emitter = r1k__cloneref(Instance.new("ParticleEmitter"))
 			Emitter.Rate = 0
 			Emitter.Lifetime = NumberRange.new(Preset.Lifetime.Min * Visuals.Combat_HitParticleLifetime, Preset.Lifetime.Max * Visuals.Combat_HitParticleLifetime)
 			Emitter.Speed = Preset.Speed
@@ -4229,7 +4223,7 @@ NetworkClient.send = function(self, Packet, ...)
 	return NetworkClientSend(self, Packet, ...)
 end
 
-local BloomEffect = ns__cloneref(Instance.new("BloomEffect"))
+local BloomEffect = r1k__cloneref(Instance.new("BloomEffect"))
 BloomEffect.Enabled = false
 BloomEffect.Parent = Lighting
 
@@ -4275,19 +4269,3 @@ end, function()
 		end
 	end
 end, RefreshTungTungSahur}, {Camera, Lighting, DeadBodyFolder, Module.Method}, {PlayerDataClientInterface.getPlayerData, PlayerDataUtils.getCasePacketData}, Module.ExecutorName)
-
-pcall(function()
-	if DiscordInvite == "" then
-		return
-	end
-
-	local Request = not isfile("NikoletoScripts/PhantomWare/PhantomForces/Cache/Discord.nscache") and (httprequest or http_request or request)
-	if Request then
-		if pcall(Request, {
-			Url = "http://127.0.0.1:6463/rpc?v=1", Method = "POST", Headers = {["Content-Type"] = "application/json", Origin = "https://discord.com"},
-			Body = HttpService:JSONEncode({cmd = "INVITE_BROWSER", nonce = HttpService:GenerateGUID(false), args = {code = DiscordInvite}})
-		}) then
-			writefile("NikoletoScripts/PhantomWare/PhantomForces/Cache/Discord.nscache", DiscordInvite)
-		end
-	end
-end)
