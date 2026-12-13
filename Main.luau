@@ -24,97 +24,115 @@ do
 	LocalPlayer = Players.LocalPlayer
 	MenuScreenGui = LocalPlayer:WaitForChild("PlayerGui", 9e9):WaitForChild("MenuScreenGui", 9e9)
 
-	local Method, ns__require = "Unknown", nil
+	--[[ Guard quitado: no hay preflight ni escaneo inicial bloqueante.
+	     Cada módulo se resuelve en su primer uso: shared.require primero,
+	     cache de getgc después, con ventana de 5s y reintento cada 15s.
+	     Si no aparece, devuelve nil y avisa una vez; el script sigue. ]]
+	local ExecutorName = identifyexecutor and identifyexecutor() or tostring((getexecutorname and getexecutorname()))
+	local Method, SharedRequire, Cache = "Unknown", nil, nil
+	local RetryAt, Warned = 0, false
+
 	if typeof(getrenv or get_renv) == "function" then
-		local Success, Environment = pcall(getrenv or get_renv)
-		ns__require = Success and Environment and Environment.shared and Environment.shared.require
-		Method = "shared.require"
+		local Ok, Environment = pcall(getrenv or get_renv)
+		SharedRequire = Ok and Environment and Environment.shared and Environment.shared.require
+		if type(SharedRequire) == "function" then
+			Method = "shared.require"
+		end
 	end
 
-	local ModuleCache, ExecutorName = nil, identifyexecutor and identifyexecutor() or tostring((getexecutorname and getexecutorname()))
-	if typeof(ns__require) ~= "function" then
-		local ns__Count = 0
-		while ns__Count < 10 do
-			local ReplicationInterface = ModuleCache and ModuleCache.ReplicationInterface
-			if ReplicationInterface and ReplicationInterface.operateOnAllEntries then
-				break
-			end
-
-			for _,Value in next, (getgc or get_gc)(true) do
-				local IsCache = type(Value) == "table" and (
-					(rawget(Value, "ScreenCull") and rawget(Value, "NetworkClient"))
-					or (rawget(Value, "ReplicationInterface") and rawget(Value, "PlayerDataClientInterface"))
-				)
-				if IsCache then
-					ModuleCache = {}
-					for Name, Data in next, Value do
-						ModuleCache[Name] = type(Data) == "table" and Data.module or Data
-					end
-				end
-			end
-
-			ns__Count += 1
-			task.wait(0.5)
+	local function FindCache()
+		if Cache then
+			return Cache
 		end
 
-		if not ModuleCache then
-			getgenv().ns__PhantomWare__Executed = false
-			pcall(setfflag or set_fflag, "DebugRunParallelLuaOnMainThread", "True")
+		for _,Value in next, (getgc or get_gc)(true) do
+			if type(Value) ~= "table" then
+				continue
+			end
+			if not ((rawget(Value, "ScreenCull") and rawget(Value, "NetworkClient")) or (rawget(Value, "ReplicationInterface") and rawget(Value, "PlayerDataClientInterface"))) then
+				continue
+			end
 
-			local Flag = "unknown"
-			pcall(function()
-				local Getfflag = getfflag or get_fflag
-				if Getfflag then
-					Flag = tostring(Getfflag("DebugRunParallelLuaOnMainThread"))
-				end
-			end)
+			local Map = {}
+			for Name, Data in next, Value do
+				Map[Name] = type(Data) == "table" and Data.module or Data
+			end
 
-			local Invite = DiscordInvite ~= "" and ("\n" .. DiscordInvite) or ""
-			return LocalPlayer:Kick("Error while accessing Game Modules, try rejoining through the desktop app, if this issue persists, please make a ticket in the discord server immediately." .. Invite .. (ExecutorName and (" | " .. ExecutorName) or "") .. " | MainThread=" .. Flag)
+			Cache = Map
+			return Map
+		end
+	end
+
+	local function UseCache(Name)
+		local Map = FindCache()
+		if Map and Map[Name] ~= nil then
+			Method = "fenv.getgc"
+			if Module then
+				Module.Method = Method
+			end
+			return Map[Name]
+		end
+	end
+
+	local function Report(Name)
+		if Warned then
+			return
+		end
+		Warned = true
+		-- Si un módulo no aparece, la corrida está condenada: se libera el
+		-- candado de re-ejecución para que puedas volver a correr el script.
+		getgenv().ns__PhantomWare__Executed = false
+
+		local Message = "Module '" .. tostring(Name) .. "' not available. Features that need it will fail."
+		warn("[R1K0V-HUB] " .. Message)
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = "R1K0V-HUB",
+				Text = Message:sub(1, 180),
+				Duration = 8,
+			})
+		end)
+	end
+
+	local function Resolve(Name)
+		if type(SharedRequire) == "function" then
+			local Ok, Result = pcall(SharedRequire, Name)
+			if Ok then
+				return Result
+			end
+			if not string.find(tostring(Result), "Reciprocal") then
+				SharedRequire = nil
+			end
 		end
 
-		ns__require, Method = function(Name)
-			return ModuleCache[Name]
-		end, "fenv.getgc"
+		local Value = UseCache(Name)
+		if Value ~= nil then
+			return Value
+		end
+
+		if os.clock() < RetryAt then
+			return nil
+		end
+
+		local Deadline = os.clock() + 5
+		repeat
+			task.wait(0.25)
+			Value = UseCache(Name)
+			if Value ~= nil then
+				return Value
+			end
+		until os.clock() >= Deadline
+
+		RetryAt = os.clock() + 15
+		return nil
 	end
 
 	Module = {Method = Method, ExecutorName = ExecutorName, LocalPlayer = LocalPlayer, Players = Players, __get = function(Name)
-		local function __internal()
-			local Success, Result = pcall(ns__require, Name)
-			if Success then
-				return Result
-			end
-
-			if string.find(tostring(Result), "Reciprocal") then
-				return
-			end
-
-			local Invite = DiscordInvite ~= "" and ("\n" .. DiscordInvite) or ""
-			return LocalPlayer:Kick("Failed to require Module '" .. Name .. " ', error[" .. tostring(Result) .. "]\nPlease make a ticket in the discord server immediately." .. Invite)
+		local Value = Resolve(Name)
+		if Value == nil then
+			Report(Name)
 		end
-
-		local Source = __internal()
-		if not Source then
-			local StartTime = os.clock()
-			while true do
-				if os.clock() - StartTime >= 5 then
-					local Invite = DiscordInvite ~= "" and ("\n" .. DiscordInvite) or ""
-					LocalPlayer:Kick("Module Access Timeout, please make a ticket in the discord server immediately." .. Invite .. "\nDebug Info: " .. ExecutorName .. " | " .. Name .. ": " .. (ModuleCache and "fenv.getgc" or "shared.require"))
-					if DiscordInvite ~= "" then
-						pcall(setclipboard, DiscordInvite)
-					end
-					break
-				end
-
-				Source = __internal()
-				if Source then
-					break
-				end
-
-				task.wait(0.5)
-			end
-		end
-		return Source
+		return Value
 	end}
 end
 
